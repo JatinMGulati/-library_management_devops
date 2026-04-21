@@ -28,6 +28,14 @@
     group: root
     mode: "0644"
   notify: restart apache
+  
+- name: Copy library management application files
+  ansible.builtin.copy:
+    src: /home/jatin/RVU/CIE3_PROJECT/library_management_devops/app/
+    dest: /var/www/html/library-portal/
+    owner: apache
+    group: apache
+    mode: '0755'
 
 - name: Deploy Gunicorn systemd service
   ansible.builtin.template:
@@ -74,3 +82,50 @@
     name: amazon-cloudwatch-agent
     enabled: true
     state: started
+
+- name: Stop and disable Nginx to prevent port 80 conflicts
+  ansible.builtin.service:
+    name: nginx
+    state: stopped
+    enabled: no
+  ignore_errors: true  # This ensures the play continues even if Nginx isn't installed
+- name: Copy project files
+  copy:
+    src: ../../../  # Path to your local project code
+    dest: /var/www/html/library-portal/
+
+- name: Install virtualenv
+  pip:
+    name: virtualenv
+    state: present
+
+- name: Create virtual environment
+  ansible.builtin.command:
+    cmd: python3 -m venv /var/www/html/library-portal/venv
+    creates: /var/www/html/library-portal/venv/bin/python
+
+- name: Install requirements
+  ansible.builtin.pip:
+    requirements: /var/www/html/library-portal/requirements.txt
+    virtualenv: /var/www/html/library-portal/venv
+
+- name: Ensure the application directory exists
+  ansible.builtin.file:
+    path: "{{ app_root }}"
+    state: directory
+    owner: apache
+    group: apache
+
+- name: Copy application files to the web server
+  ansible.builtin.copy:
+    src: /home/jatin/RVU/CIE3_PROJECT/library_management_devops/app/
+    dest: "{{ app_root }}/"
+    owner: apache
+    group: apache
+    mode: '0755'
+    directory_mode: '0755'
+- name: Create virtual environment
+  ansible.builtin.pip:
+    requirements: "{{ app_root }}/requirements.txt"
+    virtualenv: "{{ app_root }}/venv"
+    virtualenv_python: python3
